@@ -1,0 +1,49 @@
+name: Photo X Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the original PhotoCraft source
+        shell: bash
+        run: |
+          mkdir photocraft
+          cd photocraft
+          git init -q
+          git remote add origin https://github.com/storytold/photocraft
+          git fetch --depth 1 origin 10e0e65d8746164f382a0dbdfdd02621f9d9c0ef
+          git checkout -q FETCH_HEAD
+
+      - name: Rebrand as Photo X
+        shell: bash
+        run: |
+          pip install pillow
+          python rebrand.py photocraft
+
+      - name: Build
+        shell: bash
+        working-directory: photocraft
+        run: |
+          rustup show
+          cargo build --release -p photocraft
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir PhotoX
+          cp photocraft/target/release/photocraft.exe PhotoX/PhotoX.exe
+          cp photocraft/LICENSE-MIT photocraft/LICENSE-APACHE photocraft/NOTICE PhotoX/
+          7z a PhotoX-windows.zip PhotoX
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoX-windows
+          path: PhotoX-windows.zip
