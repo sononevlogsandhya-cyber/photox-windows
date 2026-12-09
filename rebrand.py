@@ -37,8 +37,7 @@ print("text files changed:", changed)
 credits = root / "crates/ui-egui/src/dialogs/credits.rs"
 s = credits.read_text(encoding="utf-8")
 old = "Photo X \u2014 an open-source, native image editor written in Rust."
-new = ("Photo X \u2014 Create. Edit. Inspire. \u00a9 2026 Photo X. Developed by KS Technologies. "
-       "Based on PhotoCraft (MIT OR Apache-2.0).")
+new = ("Photo X \u2014 Create. Edit. Inspire. \u00a9 2026 Photo X. Developed by KS Technologies.")
 assert old in s, "about blurb not found"
 credits.write_text(s.replace(old, new), encoding="utf-8", newline="")
 
@@ -88,5 +87,57 @@ hook = "        self.ui_frame(ui, frame);\n    }\n}\n\n/// The boxed app"
 assert hook in s, "app.rs hook not found"
 app.write_text(s.replace(hook, '        self.ui_frame(ui, frame);\n        #[cfg(all(not(test), not(target_arch = "wasm32")))]\n        crate::splash::show(ui.ctx());\n    }\n}\n\n/// The boxed app', 1),
                encoding="utf-8", newline="")
+
+# 7. The task bar's one-click background remover is called "Remove X".
+bar = root / "crates/ui-egui/src/tools/place_action_bar.rs"
+s = bar.read_text(encoding="utf-8")
+assert 'tl!("Remove background")' in s, "remove background button not found"
+bar.write_text(s.replace('tl!("Remove background")', 'tl!("Remove X")'), encoding="utf-8", newline="")
+
+# 8. No ArtCraft / PhotoCraft links or credits anywhere in the UI.
+ui = root / "crates/ui-egui/src"
+
+def edit(path, fn):
+    t = path.read_text(encoding="utf-8")
+    n = fn(t)
+    assert n != t, f"nothing changed in {path.name}"
+    path.write_text(n, encoding="utf-8", newline="")
+
+# 8a. Home screen: no Learn, Website, Discord or GitHub links.
+def start(t):
+    t = t.replace("fn links() -> [StartLink; 2] {", "fn links() -> [StartLink; 1] {")
+    t = re.sub(r'\n[^\n]*StartLink::url\(tl!\("Learn"\)[^\n]*', "", t, count=1)
+    t, n = re.subn(r'fn footer_links\(\) -> \[StartLink; 3\] \{.*?\n\}\n', "fn footer_links() -> [StartLink; 0] {\n    []\n}\n", t, count=1, flags=re.S)
+    assert n == 1, "footer_links not found"
+    return t
+edit(ui / "canvas/start_screen.rs", start)
+
+# 8b. Help menu: no website, Discord, GitHub or issue-report entries.
+def links(t):
+    t, n = re.subn(r'pub const COMMANDS: &\[\(&str, &str\)\] =\s*&\[.*?\];', "pub const COMMANDS: &[(&str, &str)] = &[];", t, count=1, flags=re.S)
+    assert n == 1, "links COMMANDS not found"
+    return t
+edit(ui / "links.rs", links)
+def shell(t):
+    for cid in ("help.discord", "help.website", "help.artcraftWebsite", "help.github", "help.reportIssue"):
+        t, n = re.subn(r'\n\s*\("' + re.escape(cid) + r'",[^\n]*', "", t, count=1)
+        assert n == 1, cid
+    return t
+edit(root / "crates/engine-core/src/shell_commands.rs", shell)
+
+# 8c. About: no links, no Discord button, no contributor or model credits.
+def about(t):
+    t, n = re.subn(r'let mut links = vec!\[.*?\n    \}\n', "let links: Vec<AboutLink> = Vec::new();\n", t, count=1, flags=re.S)
+    assert n == 1, "about links not found"
+    t = re.sub(r'\n\s*\.community\(AboutLink::new\(tl!\("Join us on Discord"\)[^\n]*', "", t, count=1)
+    t = t.replace('.built_with("egui \u00b7 wgpu \u00b7 photocraft-engine")', '.built_with("egui \u00b7 wgpu")')
+    t = re.sub(r'CONTRIBUTORS(\s*)\.iter\(\)', r'CONTRIBUTORS\1.iter().take(0)', t, count=1)
+    t = t.replace("MODELS.iter()", "MODELS.iter().take(0)", 1)
+    t = t.replace("Credits::new(people, models, TOTAL_COMMITS)", "Credits::new(people, models, 0)", 1)
+    return t
+edit(ui / "dialogs/credits.rs", about)
+
+# 8d. No ArtCraft name left in the update message.
+edit(ui / "updates_ui.rs", lambda t: t.replace("Nightly updates are managed by ArtCraft Launcher", "Updates are not available in this build"))
 
 print("rebrand done")
