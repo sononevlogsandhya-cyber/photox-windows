@@ -47,3 +47,19 @@ jobs:
         with:
           name: PhotoX-windows
           path: PhotoX-windows.zip
+
+      - name: Build installer
+        continue-on-error: true
+        shell: bash
+        run: |
+          7z x photox-icons.zip -oicons_tmp -y
+          mkdir -p icons
+          cp icons_tmp/photox-icons/*.ico icons/
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" photox.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoX-Setup
+          path: out/PhotoX-Setup.exe
+          if-no-files-found: ignore
